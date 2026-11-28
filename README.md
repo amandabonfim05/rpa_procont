@@ -1,140 +1,90 @@
-# RPA PROCONT
+# RPA Procont — Automação Fiscal
 
-Automação em Python para consultas, downloads e envio de documentos relacionados ao setor fiscal e ao parcelamento/regularização tributária.
+> Robôs em Python que automatizam rotinas do setor fiscal de um escritório de contabilidade: consultas no e-CAC e na PGFN, emissão de guias, download de documentos e envio de relatórios por e-mail.
+>
+> Desenvolvido durante meu estágio na **Procont Assessoria Contábil**, para a rotina real da equipe fiscal.
 
-Este repositório reúne scripts de RPA (Robotic Process Automation) para interagir com portais públicos e sistemas do setor fiscal, processar arquivos em planilhas, baixar documentos e enviar relatórios por e-mail.
+![Python](https://img.shields.io/badge/Python_3.11-3776AB?style=flat&logo=python&logoColor=white)
+![Playwright](https://img.shields.io/badge/Playwright-2EAD33?style=flat&logo=playwright&logoColor=white)
+![Pandas](https://img.shields.io/badge/Pandas-150458?style=flat&logo=pandas&logoColor=white)
+![OpenCV](https://img.shields.io/badge/OpenCV-5C3EE8?style=flat&logo=opencv&logoColor=white)
+![GitHub Actions](https://img.shields.io/badge/GitHub_Actions-2088FF?style=flat&logo=githubactions&logoColor=white)
 
-## Visão geral
+## O problema
 
-O projeto foi estruturado para automatizar rotinas recorrentes de:
+A equipe fiscal fazia à mão, empresa por empresa, consultas repetitivas em portais do governo: entrar no e-CAC, verificar pendências, emitir DARFs de parcelamento na PGFN, baixar notas nos portais das prefeituras e mandar tudo por e-mail. Com dezenas de CPFs e CNPJs por mês, isso consumia horas de trabalho.
 
-- consulta de notas e guias em portais municipais;
-- processamento de empresas/CPFs/CNPJs a partir de planilhas Excel;
-- leitura de CAPTCHA com OCR;
-- download de PDFs e documentos fiscais;
-- envio automático de anexos por e-mail;
-- integração com sistemas externos como Task.do;
-- geração de executáveis Windows via PyInstaller.
+## A solução
 
-## Scripts principais
+Um pipeline de robôs que lê a lista de clientes de uma planilha Excel, navega nos portais sozinho, baixa os documentos e envia o resultado. Cada execução gera um relatório e um log.
 
-- `consultaNotas.py` — consulta de notas e emissão/baixas em portais municipais (Salvador, Camaçari e Simões Filho).
-- `consultaRelPend.py` — rotina de consulta de relatórios pendentes.
-- `rpap2.py` — fluxo principal de automação para e-CAC / processamento de empresas.
-- `rpa2dif.py` — fluxo de parcelamento/Regularize PGFN para geração de DARFs e documentos de parcelamento.
-- `rpa2envioemail.py` — envio de e-mails com anexos para o setor fiscal.
-- `rpa2taskdo.py` — integração com Task.do.
-- `rpa_config.py` — configuração compartilhada e utilitários de log/relatório.
+| Script | O que faz |
+|---|---|
+| `rpap2.py` | Fluxo 1: consulta de pendências e parcelamentos no **e-CAC** para cada CPF/CNPJ da planilha |
+| `rpa2dif.py` | Fluxo 4: **PGFN / Regularize**, com emissão de DARFs e documentos de parcelamento |
+| `consultaNotas.py` | Consulta e download de notas e guias nos portais de **Salvador, Camaçari e Simões Filho** |
+| `consultaRelPend.py` | Consulta de relatórios de pendências |
+| `rpa2taskdo.py` | Integração com o sistema de tarefas **Task.do** |
+| `rpa2envioemail.py` | Envio automático dos documentos por e-mail |
+| `rpa_config.py` | Configuração compartilhada, logs e relatório de execução |
 
-## Estrutura do repositório
+### Destaques técnicos
 
-```text
-rpa_procont/
-├── .github/
-│   └── workflows/
-│       ├── build.yml
-│       ├── build-pipeline.yml
-│       └── build-notas.yml
-├── consultaNotas.py
-├── consultaRelPend.py
-├── rpap2.py
-├── rpa2dif.py
-├── rpa2envioemail.py
-├── rpa2taskdo.py
-├── rpa_config.py
-├── README.md
-└── config.json  # gerado automaticamente na primeira execução
-```
+- **Automação de navegador com Playwright** (assíncrono), conectando a um Chrome já aberto via CDP para reaproveitar a sessão em que o usuário já fez login.
+- **Resolução de CAPTCHA:** OCR com `ddddocr` e pré-processamento de imagem com OpenCV (binarização e morfologia) nos portais municipais, e a API do 2Captcha para o hCaptcha da PGFN.
+- **Tolerância a falhas:** novas tentativas configuráveis, e cada CPF/CNPJ é processado de forma independente, então um erro não derruba o lote inteiro.
+- **Credenciais fora do código:** tudo fica em um `config.json` local, ignorado pelo Git e criado em branco na primeira execução.
+- **Rastreabilidade:** os quatro robôs compartilham um *run id*, o que permite agrupar os relatórios de uma mesma execução.
+- **CI/CD:** workflows do GitHub Actions compilam os scripts em `.exe` com PyInstaller em um runner Windows, prontos para a equipe usar sem instalar Python.
 
-## Requisitos
-
-- Python 3.11
-- Google Chrome instalado no ambiente
-- Bibliotecas Python:
+## Como executar
 
 ```bash
-pip install pandas openpyxl playwright pyinstaller opencv-python ddddocr numpy pillow requests
+pip install pandas openpyxl playwright opencv-python ddddocr numpy pillow requests
+playwright install chromium
+
+python rpap2.py   # na primeira execução, cria o config.json e pede para preenchê-lo
 ```
 
-Dependendo do script executado, pode ser necessário instalar bibliotecas extras conforme o workflow do GitHub Actions do projeto.
-
-## Configuração
-
-Ao executar qualquer script pela primeira vez, o sistema tenta criar um arquivo `config.json` na pasta do projeto.
-
-Esse arquivo armazena configurações sensíveis e de ambiente, como:
-
-- planilhas de entrada;
-- e-mails remetente/destinatário;
-- senha de app do Gmail;
-- senhas de acesso aos sistemas;
-- chave da API 2Captcha;
-- parâmetros de execução.
-
-Exemplo de estrutura esperada:
+Exemplo de `config.json`:
 
 ```json
 {
-  "planilha_fluxo1": "teste3.xlsx",
-  "planilha_fluxo4": "teste5.xlsx",
+  "planilha_fluxo1": "empresas.xlsx",
+  "planilha_fluxo4": "parcelamentos.xlsx",
   "chrome_cdp": "http://127.0.0.1:9222",
-  "senhas_pgfn": ["Senha1", "Senha2"],
+  "senhas_pgfn": [],
   "email_remetente": "",
   "email_senha": "",
   "email_destinatario": "",
   "api_key_2captcha": "",
-  "data_alvo_taskdo": "25/09/2026",
   "max_tentativas": 2
 }
 ```
 
-## Como usar
+Para gerar os executáveis, basta um push na `main` ou rodar o workflow manualmente em **Actions**. Os `.exe` ficam disponíveis como artefatos.
 
-1. Ajuste o arquivo `config.json` com os valores corretos para sua operação.
-2. Coloque as planilhas exigidas na pasta do projeto.
-3. Execute o script desejado:
+## Estrutura
 
-```bash
-python consultaNotas.py
+```
+.github/workflows/   # build dos .exe (Windows + PyInstaller)
+rpap2.py             # e-CAC
+rpa2dif.py           # PGFN Regularize
+consultaNotas.py     # portais municipais
+consultaRelPend.py   # relatórios de pendências
+rpa2taskdo.py        # Task.do
+rpa2envioemail.py    # envio de e-mails
+rpa_config.py        # configuração, log e relatórios
 ```
 
-ou
+---
 
-```bash
-python rpa2dif.py
-```
+## 🇺🇸 English
 
-Os scripts podem gerar:
+**Python RPA bots for an accounting firm's tax department.** I built them during my internship at Procont Assessoria Contábil for the team's real day-to-day routine.
 
-- relatórios em Excel;
-- arquivos PDF baixados;
-- logs em `rpa_log.txt`;
-- e-mails com anexos;
-- executáveis `.exe` para uso em ambiente Windows.
+The bots read a list of clients (CPF/CNPJ) from an Excel sheet and take care of the repetitive work: checking pending tax issues on Brazil's federal tax portal (e-CAC), issuing installment payment slips on PGFN, downloading invoices from city portals, syncing with a task manager, and emailing the results. Highlights include async browser automation with Playwright over CDP, CAPTCHA solving (OCR with ddddocr + OpenCV preprocessing for image CAPTCHAs, 2Captcha for hCaptcha), per-record retries, credentials kept out of the code, and GitHub Actions workflows that build Windows executables with PyInstaller.
 
-## Build dos executáveis
+---
 
-O repositório já inclui workflows do GitHub Actions para compilar os `.exe` usando PyInstaller.
-
-Fluxos presentes:
-
-- `build.yml`
-- `build-pipeline.yml`
-- `build-notas.yml`
-
-Esses workflows instalam as dependências e geram artefatos prontos para download.
-
-## Observações importantes
-
-- Os scripts usam Playwright e Chrome para navegar em portais web automaticamente.
-- Algumas operações dependem de autenticação e de arquivos externos, como planilhas de entrada e credenciais seguras.
-- O projeto foi pensado para execução local e para geração de executáveis Windows em ambiente corporativo.
-- A segurança é tratada separando credenciais em `config.json`, em vez de deixá-las hardcoded no código.
-
-## Autor
-
-Projeto mantido por Amanda Bonfim.
-
-## Status
-
-Em desenvolvimento e automatização para rotinas fiscais e de parcelamento tributário.
+Desenvolvido por **[Amanda Bonfim](https://github.com/amandabonfim05)**
