@@ -1,0 +1,9 @@
+config.json
+*.xlsx
+*.pdf
+rpa_log.txt
+relatorios/
+__pycache__/
+build/
+dist/
+*.spec

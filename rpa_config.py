@@ -31,7 +31,7 @@ CONFIG_PADRAO = {
     "planilha_fluxo1": "teste3.xlsx",
     "planilha_fluxo4": "teste5.xlsx",
     "chrome_cdp": "http://127.0.0.1:9222",
-    "senhas_pgfn": ["REMOVIDO", "REMOVIDO", "REMOVIDO"],
+    "senhas_pgfn": [],
     "email_remetente": "",
     "email_senha": "",
     "email_destinatario": "",
